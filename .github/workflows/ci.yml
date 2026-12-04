@@ -1,61 +1,42 @@
-# NOTE: if this CI check breaks, just remove it, docker checks are enough anyway.
+name: Format, build and test
 
-name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
-'on':
-    schedule:
-      - cron: '30 5 * * 1'  # Every Monday at 5:30
-    pull_request:
-    push:
-        branches:
-          - develop
-
-env:
-    UBSAN_OPTIONS: print_stacktrace=1
+permissions:
+  contents: read
 
 jobs:
-    posix:
-        strategy:
-            fail-fast: false
-            matrix:
-                include:
-                  - os: ubuntu-24.04
-                    make: test-debug
-                    info: g++-11 + test-debug
+  format:
+    name: C++ formatting
+    timeout-minutes: 5
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install clang-format
+        run: python -m pip install clang-format==21.1.2
+      - name: Check C++ formatting
+        run: |
+          find src -type f \( -name '*.cpp' -o -name '*.hpp' \) -print0 |
+            xargs -0 clang-format --dry-run --Werror
 
-                  - os: ubuntu-24.04
-                    make: test-release
-                    info: g++-11 + test-release
-
-        name: '${{matrix.os}}: ${{matrix.info}}'
-        runs-on: ${{matrix.os}}
-
-        steps:
-          - uses: actions/checkout@v4
-            with:
-                submodules: true
-
-          - name: Reuse ccache directory
-            uses: actions/cache@v4
-            with:
-                path: ~/.cache/ccache
-                key: '${{matrix.os}} ${{matrix.info}} ccache-dir ${{github.ref}} run-${{github.run_number}}'
-                restore-keys: |
-                    ${{matrix.os}} ${{matrix.info}} ccache-dir ${{github.ref}} run-'
-                    ${{matrix.os}} ${{matrix.info}} ccache-
-
-          - name: Install packages
-            run: |
-                DEPS_FILE="https://raw.githubusercontent.com/userver-framework/userver/refs/heads/develop/scripts/docs/en/deps/${{matrix.os}}.md"
-                sudo apt update
-                sudo apt install --allow-downgrades -y $(wget -q -O - ${DEPS_FILE})
-                python3 -m pip install -r requirements.txt
-
-          - name: Setup ccache
-            run: |
-                ccache -M 2.0GB
-                ccache -s
-
-          - name: Run ${{matrix.make}}
-            run: |-
-                make ${{matrix.make}}
+  test:
+    name: Build and test
+    timeout-minutes: 20
+    runs-on: ubuntu-22.04
+    container:
+      image: ghcr.io/userver-framework/ubuntu-22.04-userver-pg-dev:v3.2
+      options: --user user --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
+    env:
+      USERVER_ENABLE_STACK_USAGE_MONITOR: '0'
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: make test-debug NPROCS=2

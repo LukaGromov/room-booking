@@ -1,0 +1,33 @@
+# Build artifacts and caches
+build*/
+cmake-build-*/
+Testing/
+compile_commands.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+.ccache/
+.cores/
+*.core
+
+# Local environments and configuration
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+CMakeUserPresets.json
+Makefile.local
+configs/*.local.yaml
+
+# Editors and OS files
+.idea/
+.vscode/*
+!.vscode/c_cpp_properties.json
+!.vscode/settings.json
+!.vscode/README.md
+.DS_Store
+
+# Local PostgreSQL data
+.local/
